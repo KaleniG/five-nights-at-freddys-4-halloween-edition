@@ -14,12 +14,24 @@
 , p7zip
 , util-linux
 , xdotool
+, pkgsCross
   # Where the game is kept, e.g. "$HOME/Games/FiveNightsAtFreddys4HalloweenEdition".
   # null: ~/.local/share/five-nights-at-freddys-4-halloween-edition
 , gameFolder ? null
 }:
 
 let
+  # Two small Windows programs that are loaded with the game, see the folder mouse
+  helper = (pkgsCross.mingw-msvcrt-i686 or pkgsCross.mingw32).stdenv.mkDerivation {
+    name = "five-nights-at-freddys-4-halloween-edition-helper";
+    src = ./mouse;
+    buildPhase = ''
+      $CC -O2 -Wall -Wextra -static -o start.exe start.c
+      $CC -O2 -Wall -Wextra -static -shared -o mouse.dll mouse.c
+    '';
+    installPhase = "install -Dm644 -t $out start.exe mouse.dll";
+  };
+
   wrapperArgs = [
     "--set" "FIVENIGHTSATFREDDYS4HALLOWEENEDITION_PACKAGED" "1"
     "--prefix" "PATH" ":" (lib.makeBinPath [
@@ -36,7 +48,7 @@ stdenv.mkDerivation {
 
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.unions [ ./five-nights-at-freddys-4-halloween-edition ./icon.png ];
+    fileset = lib.fileset.unions [ ./five-nights-at-freddys-4-halloween-edition ./icon.png ./mouse ];
   };
 
   nativeBuildInputs = [ makeWrapper copyDesktopItems ];
@@ -63,7 +75,7 @@ stdenv.mkDerivation {
   '';
 
   postFixup = ''
-    wrapProgram $out/bin/five-nights-at-freddys-4-halloween-edition ${lib.escapeShellArgs wrapperArgs}
+    wrapProgram $out/bin/five-nights-at-freddys-4-halloween-edition ${lib.escapeShellArgs wrapperArgs} --set FIVENIGHTSATFREDDYS4HALLOWEENEDITION_HELPER ${helper}
   '';
 
   meta = {
